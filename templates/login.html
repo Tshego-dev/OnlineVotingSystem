@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login — Voting System</title>
+  <style>
+    /* Use the design tokens from your CSS file */
+  :root {
+    --primary: #4361ee;
+    --primary-dark: #3a0ca3;
+    --bg-gradient: linear-gradient(135deg, #4361ee 0%, #3a0ca3 100%);
+    --surface: #ffffff;
+    --text: #1a1a2e;
+    --text-muted: #6b7280;
+    --radius: 12px;
+    --shadow: 0 10px 25px rgba(0,0,0,0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body { 
+    font-family: 'Segoe UI', system-ui, sans-serif; 
+    background: #f0f2f5; 
+    min-height: 100vh;
+    display: flex;
+    overflow-x: hidden;
+  }
+
+  /* ── Full Screen Split Layout ── */
+  .login-wrapper {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+  }
+
+  /* Left Side: Branding/Visuals */
+  .brand-section {
+    flex: 1.2;
+    background: var(--bg-gradient);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: white;
+    padding: 3rem;
+    position: relative;
+  }
+
+  .brand-section h1 { font-size: 3rem; margin-bottom: 1rem; }
+  .brand-section p { font-size: 1.2rem; opacity: 0.9; text-align: center; max-width: 400px; line-height: 1.6; }
+
+  /* Right Side: The Form */
+  .form-section {
+    flex: 1;
+    background: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 420px;
+    padding: 1rem;
+  }
+
+  h2 { margin-bottom: 2rem; color: var(--text); font-size: 1.8rem; font-weight: 800; }
+
+  /* ── Portal Tabs Redesign ── */
+  .portal-tabs { 
+    display: flex; 
+    background: #f3f4f6; 
+    padding: 5px; 
+    border-radius: 10px; 
+    margin-bottom: 2rem; 
+  }
+  
+  .portal-tab { 
+    flex: 1; 
+    text-align: center; 
+    padding: .8rem; 
+    cursor: pointer; 
+    color: var(--text-muted); 
+    font-size: 0.9rem;
+    font-weight: 600;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+  }
+
+  .portal-tab.active { 
+    background: #fff; 
+    color: var(--primary); 
+    box-shadow: 0 4px 10px rgba(0,0,0,0.05); 
+  }
+
+  /* ── Styled Inputs ── */
+  input, select { 
+    width: 100%; 
+    padding: .9rem 1rem; 
+    margin-bottom: 1rem; 
+    border: 2px solid #eef0f2; 
+    border-radius: 8px; 
+    font-size: 1rem; 
+    transition: border-color 0.3s;
+    outline: none;
+  }
+
+  input:focus { border-color: var(--primary); }
+
+  button.primary { 
+    width: 100%; 
+    padding: 1rem; 
+    background: var(--primary); 
+    color: #fff; 
+    border: none; 
+    border-radius: 8px; 
+    font-size: 1rem; 
+    font-weight: 700;
+    cursor: pointer; 
+    transition: transform 0.2s, background 0.3s;
+  }
+
+  button.primary:hover { background: var(--primary-dark); transform: translateY(-2px); }
+  button.primary:active { transform: translateY(0); }
+
+  /* Sub-tabs */
+  .sub-tabs { display: flex; margin-bottom: 1.5rem; gap: 1rem; }
+  .sub-tab { 
+    padding-bottom: 5px; 
+    cursor: pointer; 
+    color: var(--text-muted); 
+    font-weight: 600;
+    border-bottom: 3px solid transparent;
+  }
+  .sub-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+  #id-error { color: #e63946; font-size: .85rem; margin: -0.5rem 0 1rem; display: none; font-weight: 500; }
+
+  /* Mobile Responsive */
+  @media (max-width: 900px) {
+    .brand-section { display: none; }
+    .form-section { background: var(--bg-gradient); }
+    .card { background: white; padding: 2.5rem; border-radius: 15px; box-shadow: var(--shadow); }
+  }
+  </style>
+</head>
+<body>
+<div class="login-wrapper">
+  <div class="brand-section">
+    <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 50%; margin-bottom: 20px">
+      <span style="font-size: 4rem;">🗳️</span>
+    </div>
+  <h2>🗳️ Online Voting System</h2>
+
+  <div class="portal-tabs">
+    <div class="portal-tab active" onclick="switchPortal('voter')">Voter Portal</div>
+    <div class="portal-tab" onclick="switchPortal('candidate')">Candidate Portal</div>
+    <div class="portal-tab" onclick="switchPortal('admin')">Admin Portal</div>
+  </div>
+
+  <!-- Voter Portal -->
+  <div id="voter-portal">
+    <div class="sub-tabs">
+      <div class="sub-tab active" onclick="switchTab('vlogin')">Login</div>
+      <div class="sub-tab" onclick="switchTab('vregister')">Register</div>
+      <div id="forgot-password-section" style="display:none; margin-top: 20px;">
+        <h3>Reset Password</h3>
+        
+        <div id="otp-request-step">
+            <input type="email" id="fp-email" placeholder="Enter your registered email">
+            <button onclick="requestOTP()">Send Reset Code</button>
+        </div>
+    
+        <div id="password-reset-step" style="display:none;">
+            <p style="color: gray; font-size: 0.9em;">Enter the 6-digit code sent to your email/phone.</p>
+            <input type="text" id="fp-otp" placeholder="6-Digit Code">
+            <input type="password" id="fp-new-pass" placeholder="New Password">
+            <button onclick="resetPassword()">Update Password</button>
+        </div>
+        
+        <button onclick="document.getElementById('forgot-password-section').style.display='none'" style="background: none; color: gray; border: none; cursor: pointer;">Cancel</button>
+    </div>
+    
+    <a href="#" onclick="document.getElementById('forgot-password-section').style.display='block'">Forgot Password?</a>
+    </div>
+    <div id="vlogin-form">
+      <input id="vl-user" type="text" placeholder="Username">
+      <input id="vl-pass" type="password" placeholder="Password">
+      <button class="primary" onclick="doVoterLogin()">Login as Voter</button>
+    </div>
+    <div id="vregister-form" style="display:none">
+      <input id="vr-name" type="text" placeholder="First Name">
+      <input id="vr-surname" type="text" placeholder="Surname">
+      <input id="vr-id" type="text" placeholder="ID Number (13 digits)" maxlength="13" oninput="parseID(this.value)">
+      <div id="id-error">ID number must be exactly 13 digits.</div>
+      <input id="vr-dob" type="text" placeholder="Date of Birth (auto-filled)" readonly style="background:#f8f8f8;color:#555">
+      <input id="vr-age" type="text" placeholder="Age (auto-filled)" readonly style="background:#f8f8f8;color:#555">
+      <select id="vr-gender">
+        <option value="" disabled selected>Select Gender</option>
+        <option>Male</option>
+        <option>Female</option>
+        <option>Other</option>
+      </select>
+      <input type="email" id="vr-email" placeholder="Email Address">
+      <input type="text" id="vr-cell" placeholder="Cellphone (e.g. 071...)">
+      <input id="vr-user" type="text" placeholder="Username">
+      <input id="vr-pass" type="password" placeholder="Password">
+      <button class="primary" onclick="doVoterRegister()">Register</button>
+    </div>
+  </div>
+
+  <!-- Candidate Portal -->
+  <div id="candidate-portal" style="display:none">
+    <div class="sub-tabs">
+      <div class="sub-tab active" onclick="switchCandTab('clogin')">Login</div>
+      <div class="sub-tab" onclick="switchCandTab('cregister')">Register</div>
+    </div>
+    <div id="clogin-form">
+      <input id="cl-user" type="text" placeholder="Username">
+      <input id="cl-pass" type="password" placeholder="Password">
+      <button class="primary" onclick="doCandidateLogin()">Login as Candidate</button>
+    </div>
+    <div id="cregister-form" style="display:none">
+      <input id="cr-name" type="text" placeholder="First Name">
+      <input id="cr-surname" type="text" placeholder="Surname">
+      <input id="cr-party" type="text" placeholder="Political Party">
+      <input id="cr-user" type="text" placeholder="Username">
+      <input id="cr-pass" type="password" placeholder="Password">
+      <button class="primary" onclick="doCandidateRegister()">Register as Candidate</button>
+    </div>
+  </div>
+
+  <!-- Admin Portal -->
+  <div id="admin-portal" style="display:none">
+    <input id="al-user" type="text" placeholder="Admin Username">
+    <input id="al-pass" type="password" placeholder="Password">
+    <button class="primary" onclick="doAdminLogin()">Login as Admin</button>
+  </div>
+
+  <div id="msg"></div>
+</div>
+
+<script>
+  function switchPortal(portal) {
+    document.querySelectorAll('.portal-tab').forEach((t, i) =>
+      t.classList.toggle('active', ['voter','candidate','admin'][i] === portal));
+    document.getElementById('voter-portal').style.display     = portal === 'voter'     ? '' : 'none';
+    document.getElementById('candidate-portal').style.display = portal === 'candidate' ? '' : 'none';
+    document.getElementById('admin-portal').style.display     = portal === 'admin'     ? '' : 'none';
+    document.getElementById('msg').textContent = '';
+  }
+
+  function switchCandTab(tab) {
+    document.querySelectorAll('#candidate-portal .sub-tab').forEach((t, i) =>
+      t.classList.toggle('active', (i === 0) === (tab === 'clogin')));
+    document.getElementById('clogin-form').style.display    = tab === 'clogin'    ? '' : 'none';
+    document.getElementById('cregister-form').style.display = tab === 'cregister' ? '' : 'none';
+    document.getElementById('msg').textContent = '';
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.sub-tab').forEach((t, i) =>
+      t.classList.toggle('active', (i === 0) === (tab === 'vlogin')));
+    document.getElementById('vlogin-form').style.display = tab === 'vlogin' ? '' : 'none';
+    document.getElementById('vregister-form').style.display = tab === 'vregister' ? '' : 'none';
+    document.getElementById('msg').textContent = '';
+  }
+
+  async function doVoterLogin() {
+    const res = await fetch('/api/voter/login', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ username: document.getElementById('vl-user').value, password: document.getElementById('vl-pass').value })
+    });
+    const data = await res.json();
+    if (!res.ok) return showMsg(data.error, 'crimson');
+    localStorage.setItem('voter_token', data.access_token);
+    window.location.href = '/vote';
+  }
+
+  function parseID(val) {
+    const idError = document.getElementById('id-error');
+    idError.style.display = 'none';
+    document.getElementById('vr-dob').value = '';
+    document.getElementById('vr-age').value = '';
+    if (val.length < 6) return;
+    const yy = parseInt(val.substring(0, 2));
+    const mm = parseInt(val.substring(2, 4));
+    const dd = parseInt(val.substring(4, 6));
+    // Validate month and day ranges
+    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) {
+      idError.textContent = 'ID number contains an invalid date.';
+      idError.style.display = 'block';
+      return;
+    }
+    // South African IDs: year >= 00 means 2000s if <= current year, else 1900s
+    const currentYear = new Date().getFullYear();
+    const century = (yy <= currentYear % 100) ? 2000 : 1900;
+    const fullYear = century + yy;
+    const dob = new Date(fullYear, mm - 1, dd);
+    // Format as YYYY-MM-DD
+    const dobStr = `${fullYear}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
+    document.getElementById('vr-dob').value = dobStr;
+    // Calculate age
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const hadBirthday = today.getMonth() > dob.getMonth() ||
+      (today.getMonth() === dob.getMonth() && today.getDate() >= dob.getDate());
+    if (!hadBirthday) age--;
+    document.getElementById('vr-age').value = age;
+    // Validate if 13 digits
+    if (val.length === 13 && !/^\d{13}$/.test(val)) {
+      idError.textContent = 'ID number must be exactly 13 digits.';
+      idError.style.display = 'block';
+    }
+  }
+  async function requestOTP() {
+    const email = document.getElementById('fp-email').value.trim();
+    if (!email) return showMsg('Please enter your email.', 'crimson');
+
+    const res = await fetch('/api/voter/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+    });
+
+    const data = await res.json();
+    if (res.ok) {
+        showMsg('OTP sent! Check your email/phone.', 'green');
+        document.getElementById('otp-request-step').style.display = 'none';
+        document.getElementById('password-reset-step').style.display = 'block';
+        
+        // For testing/development purposes, alert the OTP:
+        if(data.debug_otp) console.log("Debug OTP:", data.debug_otp);
+    } else {
+        showMsg(data.error, 'crimson');
+    }
+}
+
+async function resetPassword() {
+    const email = document.getElementById('fp-email').value.trim();
+    const otp = document.getElementById('fp-otp').value.trim();
+    const password = document.getElementById('fp-new-pass').value;
+
+    if (!otp || !password) return showMsg('All fields are required.', 'crimson');
+    if (password.length < 6) return showMsg('New password must be at least 6 characters.', 'crimson');
+
+    const res = await fetch('/api/voter/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp, new_password: password })
+    });
+
+    const data = await res.json();
+    if (res.ok) {
+        showMsg('Password updated! You can now login.', 'green');
+        document.getElementById('forgot-password-section').style.display = 'none';
+        document.getElementById('otp-request-step').style.display = 'block';
+        document.getElementById('password-reset-step').style.display = 'none';
+        switchTab('vlogin');
+    } else {
+        showMsg(data.error, 'crimson');
+    }
+}
+
+  async function doVoterRegister() {
+    const name     = document.getElementById('vr-name').value.trim();
+    const surname  = document.getElementById('vr-surname').value.trim();
+    const idVal    = document.getElementById('vr-id').value.trim();
+    const dob      = document.getElementById('vr-dob').value;
+    const age      = document.getElementById('vr-age').value;
+    const gender   = document.getElementById('vr-gender').value;
+    const email    = document.getElementById('vr-email').value.trim();
+    const cell     = document.getElementById('vr-cell').value.trim();
+    const username = document.getElementById('vr-user').value.trim();
+    const password = document.getElementById('vr-pass').value;
+
+    const idError = document.getElementById('id-error');
+    idError.style.display = 'none';
+
+    // 1. Basic Required Check
+    if (!name || !surname || !idVal || !dob || !age || !gender || !email || !cell || !username || !password)
+      return showMsg('All fields are required.', 'crimson');
+
+    // 2. Existing Validations
+    if (!/^[A-Za-z]{2,80}$/.test(name))
+      return showMsg('Name must be letters only (2–80 characters).', 'crimson');
+    if (!/^[A-Za-z]{2,80}$/.test(surname))
+      return showMsg('Surname must be letters only (2–80 characters).', 'crimson');
+    
+    if (!/^\d{13}$/.test(idVal)) {
+      idError.textContent = 'ID number must be exactly 13 digits.';
+      idError.style.display = 'block';
+      return;
+    }
+
+    // 3. New Validations for Email and Cellphone
+    if (!/[^@]+@[^@]+\.[^@]+/.test(email))
+      return showMsg('Please enter a valid email address.', 'crimson');
+    if (!/^0\d{9}$/.test(cell))
+      return showMsg('Cellphone must be 10 digits starting with 0.', 'crimson');
+
+    // 4. Age and Password Validations
+    if (parseInt(age) < 18)
+      return showMsg('You must be at least 18 years old to register.', 'crimson');
+    if (username.length < 3)
+      return showMsg('Username must be at least 3 characters.', 'crimson');
+    if (password.length < 6)
+      return showMsg('Password must be at least 6 characters.', 'crimson');
+
+    // 5. Fetch Call (Updated body)
+    const res = await fetch('/api/voter/register', {
+      method: 'POST', 
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ 
+        name, surname, age: parseInt(age), id_number: idVal, 
+        dob, gender, email, cellphone: cell, username, password 
+      })
+    });
+
+    
+
+    const data = await res.json();
+    showMsg(res.ok ? 'Registered! Please login.' : data.error, res.ok ? 'green' : 'crimson');
+    if (res.ok) switchTab('vlogin');
+}
+
+  async function doCandidateLogin() {
+    const res = await fetch('/api/candidate/login', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ username: document.getElementById('cl-user').value, password: document.getElementById('cl-pass').value })
+    });
+    const data = await res.json();
+    if (!res.ok) return showMsg(data.error, 'crimson');
+    localStorage.setItem('candidate_token', data.access_token);
+    window.location.href = '/candidate/dashboard';
+  }
+
+  async function doCandidateRegister() {
+    const name    = document.getElementById('cr-name').value.trim();
+    const surname = document.getElementById('cr-surname').value.trim();
+    const party   = document.getElementById('cr-party').value.trim();
+    const username= document.getElementById('cr-user').value.trim();
+    const password= document.getElementById('cr-pass').value;
+    if (!name || !surname || !party || !username || !password)
+      return showMsg('All fields are required.', 'crimson');
+    if (!/^[A-Za-z]{2,80}$/.test(name))
+      return showMsg('Name must be letters only (2–80 characters).', 'crimson');
+    if (!/^[A-Za-z]{2,80}$/.test(surname))
+      return showMsg('Surname must be letters only (2–80 characters).', 'crimson');
+    if (party.length < 2)
+      return showMsg('Party name must be at least 2 characters.', 'crimson');
+    if (username.length < 3)
+      return showMsg('Username must be at least 3 characters.', 'crimson');
+    if (password.length < 6)
+      return showMsg('Password must be at least 6 characters.', 'crimson');
+    const res = await fetch('/api/candidate/register', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name, surname, party, username, password })
+    });
+    const data = await res.json();
+    showMsg(res.ok ? 'Registered! Please login.' : data.error, res.ok ? 'green' : 'crimson');
+    if (res.ok) switchCandTab('clogin');
+  }
+
+  async function doAdminLogin() {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ username: document.getElementById('al-user').value, password: document.getElementById('al-pass').value })
+    });
+    const data = await res.json();
+    if (!res.ok) return showMsg(data.error, 'crimson');
+    localStorage.setItem('admin_token', data.access_token);
+    window.location.href = '/admin';
+  }
+
+  function showMsg(text, color) {
+    const el = document.getElementById('msg');
+    el.textContent = text; el.style.color = color;
+  }
+</script>
+</body>
+</html>

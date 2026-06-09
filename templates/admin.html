@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f0f2f5; padding: 2rem; }
+    .container { max-width: 700px; margin: auto; }
+    h2 { color: #1a1a2e; margin-bottom: 1.5rem; }
+    h3 { color: #333; margin: 1.5rem 0 .8rem; }
+    .card { background: #fff; border-radius: 8px; padding: 1.2rem; box-shadow: 0 1px 6px rgba(0,0,0,.08); margin-bottom: 1.5rem; }
+    input { padding: .6rem; border: 1px solid #ccc; border-radius: 6px; font-size: .95rem; width: 70%; }
+    button { padding: .6rem 1.2rem; background: #4361ee; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: .9rem; }
+    button:hover { background: #3a0ca3; }
+    .danger { background: crimson; }
+    .danger:hover { background: #a00; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { padding: .6rem .8rem; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f8f8f8; color: #555; }
+    .badge { padding: .2rem .5rem; border-radius: 4px; font-size: .8rem; }
+    .voted { background: #d4edda; color: #155724; }
+    .not-voted { background: #f8d7da; color: #721c24; }
+    #logout { float: right; background: none; border: 1px solid #ccc; color: #555; padding: .4rem .9rem; border-radius: 6px; cursor: pointer; font-size: .85rem; }
+    #msg { margin-top: .5rem; font-size: .9rem; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: .8rem; margin-bottom: .5rem; }
+    .stat { background: #f8f9ff; border-radius: 8px; padding: .8rem; text-align: center; }
+    .stat .val { font-size: 1.6rem; font-weight: 700; color: #4361ee; }
+    .stat .lbl { font-size: .75rem; color: #888; }
+    .turnout-bar-wrap { background: #eee; border-radius: 6px; height: 12px; margin-top: .8rem; }
+    .turnout-bar { background: #28a745; height: 100%; border-radius: 6px; transition: width .5s; }
+    .live-badge { display:inline-flex;align-items:center;gap:.4rem;font-size:.78rem;color:#28a745;background:#eafaf1;padding:.2rem .6rem;border-radius:10px;margin-left:.5rem; }
+    .live-dot { width:7px;height:7px;background:#28a745;border-radius:50%;animation:pulse 1.4s infinite; }
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+    .chart-controls { display:flex;align-items:center;gap:.6rem;margin-bottom:1rem;flex-wrap:wrap; }
+    .chart-toggle { display:flex;border:1px solid #ddd;border-radius:6px;overflow:hidden; }
+    .chart-toggle button { padding:.35rem .9rem;border:none;background:#f8f8f8;color:#888;cursor:pointer;font-size:.85rem; }
+    .chart-toggle button.active { background:#4361ee;color:#fff; }
+    .btn-refresh { padding:.35rem .9rem;border:1px solid #ddd;border-radius:6px;background:#fff;color:#555;cursor:pointer;font-size:.85rem; }
+    .btn-refresh:hover { border-color:#4361ee;color:#4361ee; }
+    .last-updated { font-size:.78rem;color:#aaa;margin-left:auto; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem">
+    <h2>⚙️ Admin Panel</h2>
+    <div style="display:flex;gap:.5rem">
+      <a href="/admin/db-viewer" style="padding:.4rem .9rem;border:1px solid #ccc;border-radius:6px;font-size:.85rem;color:#555;text-decoration:none">🗄️ DB Viewer</a>
+      <button id="logout" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <!-- Monitor Voting Activity -->
+  <div class="card">
+    <h3>📊 Voting Activity Monitor</h3>
+    <div class="stat-grid">
+      <div class="stat"><div class="val" id="act-registered">—</div><div class="lbl">Registered Voters</div></div>
+      <div class="stat"><div class="val" id="act-voted">—</div><div class="lbl">Votes Cast</div></div>
+      <div class="stat"><div class="val" id="act-pending">—</div><div class="lbl">Yet to Vote</div></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:.82rem;color:#555;margin-top:.6rem">
+      <span>Voter Turnout</span><span id="act-turnout">0%</span>
+    </div>
+    <div class="turnout-bar-wrap"><div class="turnout-bar" id="turnout-bar" style="width:0%"></div></div>
+  </div>
+
+  <!-- Election Report -->
+  <div class="card">
+    <h3>📋 Election Report</h3>
+    <div id="report-body" style="font-size:.9rem;color:#555">Loading...</div>
+    <button style="margin-top:1rem" onclick="printReport()">🖨️ Print Report</button>
+  </div>
+
+  <!-- Candidates -->
+  <div class="card">
+    <h3>Registered Candidates</h3>
+    <div id="msg"></div>
+    <table>
+      <thead><tr><th>#</th><th>Name</th><th>Surname</th><th>Party</th><th>Votes</th><th></th></tr></thead>
+      <tbody id="cand-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Results -->
+  <div class="card">
+    <h3>Live Results
+      <span class="live-badge"><span class="live-dot"></span> Live</span>
+    </h3>
+    <div class="chart-controls">
+      <div class="chart-toggle">
+        <button id="btn-bar" class="active" onclick="switchChart('bar')">Bar Chart</button>
+        <button id="btn-pie" onclick="switchChart('pie')">Pie Chart</button>
+      </div>
+      <button class="btn-refresh" onclick="loadResults()">↻ Refresh</button>
+      <span class="last-updated" id="last-updated"></span>
+    </div>
+    <div style="position:relative">
+      <canvas id="results-chart" height="260"></canvas>
+    </div>
+    <p id="no-chart" style="display:none;color:#aaa;text-align:center;padding:1rem">No votes cast yet.</p>
+    <div id="total" style="margin-top:.6rem;font-size:.85rem;color:#888"></div>
+    <button class="danger" style="margin-top:1rem" onclick="resetVotes()">Reset All Votes</button>
+  </div>
+
+  <!-- Eligible Voters -->
+  <div class="card">
+    <h3>Eligible to Vote <span id="eligible-count" style="font-size:.85rem;color:#888;font-weight:normal"></span></h3>
+    <table>
+      <thead><tr><th>Name</th><th>Surname</th><th>ID Number</th><th>Date of Birth</th><th>Gender</th></tr></thead>
+      <tbody id="eligible-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Voters -->
+  <div class="card">
+    <h3>Registered Voters</h3>
+    <table>
+      <thead><tr><th>Name</th><th>Surname</th><th>Username</th><th>Status</th><th></th></tr></thead>
+      <tbody id="voters-body"></tbody>
+    </table>
+    <h3 style="margin-top:1.5rem">Voted — Voter Details</h3>
+    <table>
+      <thead><tr><th>Name</th><th>Surname</th><th>ID Number</th><th>Date of Birth</th><th>Gender</th><th>Voted For</th></tr></thead>
+      <tbody id="voted-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const token = localStorage.getItem('admin_token');
+  if (!token) window.location.href = '/login';
+  const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+
+  async function loadCandidates() {
+    const res = await fetch('/api/admin/candidates', { headers });
+    if (res.status === 401) return window.location.href = '/login';
+    const data = await res.json();
+    document.getElementById('cand-body').innerHTML = data.length
+      ? data.map((c, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${c.name}</td>
+            <td>${c.surname}</td>
+            <td>${c.party}</td>
+            <td>${c.votes}</td>
+            <td>${c.votes === 0
+              ? `<button class="danger" onclick="deleteCandidate(${c.id})">Remove</button>`
+              : `<span style="font-size:.8rem;color:#888">🔒 Has votes</span>`
+            }</td>
+          </tr>`).join('')
+      : '<tr><td colspan="6" style="color:#aaa;text-align:center">No candidates registered yet</td></tr>';
+  }
+
+  async function deleteCandidate(id) {
+    if (!confirm('Remove this candidate?')) return;
+    const res = await fetch(`/api/admin/candidates/${id}`, { method: 'DELETE', headers });
+    const data = await res.json();
+    if (!res.ok) return showMsg(data.error, 'crimson');
+    loadCandidates(); loadResults();
+  }
+
+  async function loadEligible() {
+    const res = await fetch('/api/admin/eligible', { headers });
+    const data = await res.json();
+    document.getElementById('eligible-count').textContent = `(${data.length} voter${data.length !== 1 ? 's' : ''})`;
+    document.getElementById('eligible-body').innerHTML = data.length
+      ? data.map(v =>
+          `<tr><td>${v.name}</td><td>${v.surname}</td><td>${v.id_number}</td><td>${v.dob}</td><td>${v.gender}</td></tr>`
+        ).join('')
+      : '<tr><td colspan="5" style="color:#aaa;text-align:center">All registered voters have voted</td></tr>';
+  }
+
+  async function loadActivity() {
+    const res = await fetch('/api/admin/activity', { headers });
+    const d = await res.json();
+    document.getElementById('act-registered').textContent = d.total_registered;
+    document.getElementById('act-voted').textContent      = d.total_voted;
+    document.getElementById('act-pending').textContent    = d.not_voted;
+    document.getElementById('act-turnout').textContent    = `${d.turnout}%`;
+    document.getElementById('turnout-bar').style.width    = `${d.turnout}%`;
+  }
+
+  async function loadReport() {
+    const res = await fetch('/api/admin/report', { headers });
+    const d = await res.json();
+    const winnerLine = d.winner
+      ? `<p style="margin-bottom:.6rem"><strong>🏆 Leading:</strong> ${d.winner.name} (${d.winner.party}) — ${d.winner.votes} votes (${d.winner.percent}%)</p>`
+      : '<p style="color:#aaa">No votes cast yet.</p>';
+    const rows = d.results.map((r, i) =>
+      `<tr><td>${i+1}</td><td>${r.name}</td><td>${r.party}</td><td>${r.votes}</td><td>${r.percent}%</td></tr>`
+    ).join('');
+    document.getElementById('report-body').innerHTML = `
+      ${winnerLine}
+      <p style="margin-bottom:.8rem;font-size:.82rem;color:#888">Registered: ${d.total_registered} &nbsp;|&nbsp; Voted: ${d.total_voted} &nbsp;|&nbsp; Turnout: ${d.turnout}%</p>
+      <table><thead><tr><th>#</th><th>Candidate</th><th>Party</th><th>Votes</th><th>%</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  function printReport() { window.print(); }
+
+  async function removeVoter(id) {
+    if (!confirm('Remove this voter? This will also delete their vote if cast.')) return;
+    const res = await fetch(`/api/admin/voters/${id}`, { method: 'DELETE', headers });
+    const data = await res.json();
+    if (!res.ok) return showMsg(data.error, 'crimson');
+    showMsg(data.message, 'green');
+    loadVoters(); loadActivity(); loadResults();
+  }
+
+  const COLORS = ['#4361ee','#e63946','#2a9d8f','#f4a261','#8338ec','#fb5607','#06d6a0','#ffbe0b'];
+  let chart = null;
+  let chartType = 'bar';
+
+  function switchChart(type) {
+    chartType = type;
+    document.getElementById('btn-bar').classList.toggle('active', type === 'bar');
+    document.getElementById('btn-pie').classList.toggle('active', type === 'pie');
+    if (chart) { chart.destroy(); chart = null; }
+    loadResults();
+  }
+
+  async function loadResults() {
+    const res = await fetch('/api/admin/results', { headers });
+    if (!res.ok) return;
+    const data = await res.json();
+
+    document.getElementById('last-updated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    document.getElementById('total').textContent = data.total_votes ? `Total votes cast: ${data.total_votes}` : '';
+
+    if (!data.results.length || data.total_votes === 0) {
+      document.getElementById('no-chart').style.display = 'block';
+      document.getElementById('results-chart').style.display = 'none';
+      if (chart) { chart.destroy(); chart = null; }
+      return;
+    }
+
+    document.getElementById('no-chart').style.display = 'none';
+    document.getElementById('results-chart').style.display = 'block';
+
+    const labels   = data.results.map(r => r.name);
+    const votes    = data.results.map(r => r.votes);
+    const percents = data.results.map(r => r.percent);
+    const colors   = data.results.map((_, i) => COLORS[i % COLORS.length]);
+
+    if (chart) { chart.destroy(); chart = null; }
+    const ctx = document.getElementById('results-chart').getContext('2d');
+
+    if (chartType === 'bar') {
+      chart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets: [{ label: 'Votes', data: votes, backgroundColor: colors, borderRadius: 6, borderSkipped: false }] },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: c => ` ${c.parsed.y} votes (${percents[c.dataIndex]}%)` } }
+          },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f0f0f0' } }, x: { grid: { display: false } } }
+        }
+      });
+    } else {
+      chart = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: data.results.map(r => `${r.name} (${r.percent}%)`),
+          datasets: [{ data: votes, backgroundColor: colors, borderWidth: 2, borderColor: '#fff' }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'bottom', labels: { padding: 16, font: { size: 12 } } },
+            tooltip: { callbacks: { label: c => ` ${c.label}: ${c.parsed} votes` } }
+          }
+        }
+      });
+    }
+  }
+
+  async function loadVoters() {
+    const res = await fetch('/api/admin/voters', { headers });
+    const data = await res.json();
+    document.getElementById('voters-body').innerHTML = data.map(v =>
+      `<tr>
+        <td>${v.name}</td>
+        <td>${v.surname}</td>
+        <td>${v.username}</td>
+        <td><span class="badge ${v.has_voted ? 'voted' : 'not-voted'}">${v.has_voted ? 'Voted' : 'Not voted'}</span></td>
+        <td><button class="danger" onclick="removeVoter(${v.id})">Remove</button></td>
+      </tr>`
+    ).join('');
+    const voted = data.filter(v => v.has_voted);
+    document.getElementById('voted-body').innerHTML = voted.length
+      ? voted.map(v =>
+          `<tr><td>${v.name}</td><td>${v.surname}</td><td>${v.id_number}</td><td>${v.dob}</td><td>${v.gender}</td><td>${v.voted_for}</td></tr>`
+        ).join('')
+      : '<tr><td colspan="6" style="color:#aaa;text-align:center">No votes cast yet</td></tr>';
+  }
+
+  async function resetVotes() {
+    if (!confirm('Clear ALL votes? This cannot be undone.')) return;
+    const res = await fetch('/api/admin/reset', { method: 'POST', headers });
+    const data = await res.json();
+    showMsg(data.message, 'green');
+    loadResults(); loadVoters();
+  }
+
+  function showMsg(text, color) {
+    const el = document.getElementById('msg');
+    el.textContent = text; el.style.color = color;
+    setTimeout(() => el.textContent = '', 3000);
+  }
+
+  function logout() { localStorage.removeItem('admin_token'); window.location.href = '/login'; }
+
+  loadCandidates(); loadResults(); loadVoters(); loadEligible(); loadActivity(); loadReport();
+  setInterval(() => { loadResults(); loadVoters(); loadEligible(); loadActivity(); loadReport(); }, 5000);
+</script>
+</body>
+</html>

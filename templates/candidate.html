@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Candidate Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 2rem 1rem; }
+    .container { width: 100%; max-width: 480px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    h2 { color: #1a1a2e; }
+    button.logout { background: none; border: 1px solid #ccc; color: #555; padding: .4rem .9rem; border-radius: 6px; cursor: pointer; font-size: .85rem; }
+    button.logout:hover { border-color: crimson; color: crimson; }
+    .card { background: #fff; border-radius: 10px; padding: 1.5rem; box-shadow: 0 2px 12px rgba(0,0,0,.08); margin-bottom: 1.2rem; }
+    .profile { text-align: center; margin-bottom: 1.5rem; }
+    .avatar { width: 64px; height: 64px; border-radius: 50%; background: #4361ee; color: #fff; font-size: 1.6rem; display: flex; align-items: center; justify-content: center; margin: 0 auto .8rem; }
+    .profile h3 { color: #1a1a2e; font-size: 1.2rem; }
+    .profile .party { color: #4361ee; font-size: .9rem; margin-top: .2rem; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.2rem; }
+    .stat { background: #f8f9ff; border-radius: 8px; padding: 1rem; text-align: center; }
+    .stat .value { font-size: 2rem; font-weight: 700; color: #4361ee; }
+    .stat .label { font-size: .8rem; color: #888; margin-top: .2rem; }
+    .bar-section { margin-top: .5rem; }
+    .bar-label { display: flex; justify-content: space-between; font-size: .85rem; color: #555; margin-bottom: .4rem; }
+    .bar-wrap { background: #eee; border-radius: 6px; height: 16px; }
+    .bar { background: #4361ee; height: 100%; border-radius: 6px; transition: width .6s ease; }
+    .anon-note { font-size: .8rem; color: #aaa; text-align: center; margin-top: 1rem; }
+    .live-dot { display: inline-block; width: 8px; height: 8px; background: #28a745; border-radius: 50%; margin-right: .4rem; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h2>🗳️ My Dashboard</h2>
+    <button class="logout" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="card">
+    <div class="profile">
+      <div class="avatar" id="avatar">?</div>
+      <h3 id="cname">Loading...</h3>
+      <div class="party" id="cparty"></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="value" id="my-votes">—</div>
+        <div class="label">My Votes</div>
+      </div>
+      <div class="stat">
+        <div class="value" id="my-percent">—</div>
+        <div class="label">My Share</div>
+      </div>
+    </div>
+
+    <div class="bar-section">
+      <div class="bar-label">
+        <span><span class="live-dot"></span>Live vote share</span>
+        <span id="bar-label-pct">0%</span>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar" id="vote-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="anon-note">🔒 Voter identities are anonymous and not visible to candidates.</div>
+  </div>
+
+  <p style="text-align:center;font-size:.8rem;color:#bbb">Auto-refreshes every 5 seconds</p>
+</div>
+
+<script>
+  const token = localStorage.getItem('candidate_token');
+  if (!token) window.location.href = '/login';
+  const headers = { 'Authorization': 'Bearer ' + token };
+
+  async function load() {
+    const res = await fetch('/api/candidate/my-results', { headers });
+    if (res.status === 401) return window.location.href = '/login';
+    const d = await res.json();
+
+    document.getElementById('avatar').textContent   = d.name.charAt(0).toUpperCase();
+    document.getElementById('cname').textContent    = `${d.name} ${d.surname}`;
+    document.getElementById('cparty').textContent   = d.party;
+    document.getElementById('my-votes').textContent = d.my_votes;
+    document.getElementById('my-percent').textContent = `${d.percent}%`;
+    document.getElementById('vote-bar').style.width = `${d.percent}%`;
+    document.getElementById('bar-label-pct').textContent = `${d.percent}%`;
+  }
+
+  function logout() {
+    localStorage.removeItem('candidate_token');
+    window.location.href = '/login';
+  }
+
+  load();
+  setInterval(load, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Voter Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f0f2f5; padding: 2rem 1rem; }
+    .container { max-width: 620px; margin: auto; }
+
+    /* Header */
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    .header h2 { color: #1a1a2e; }
+    .welcome { font-size: .9rem; color: #555; margin-top: .2rem; }
+    .btn-logout { background: none; border: 1px solid #ccc; color: #555; padding: .4rem .9rem; border-radius: 6px; cursor: pointer; font-size: .85rem; }
+    .btn-logout:hover { border-color: crimson; color: crimson; }
+
+    /* Steps indicator */
+    .steps { display: flex; gap: .4rem; margin-bottom: 1.5rem; }
+    .step { flex: 1; height: 4px; border-radius: 2px; background: #ddd; transition: background .4s; }
+    .step.done { background: #28a745; }
+    .step.active { background: #4361ee; }
+
+    /* Cards */
+    .card { background: #fff; border-radius: 10px; padding: 1.4rem; box-shadow: 0 2px 10px rgba(0,0,0,.07); margin-bottom: 1.4rem; }
+    .card h3 { color: #1a1a2e; margin-bottom: 1rem; font-size: 1rem; }
+
+    /* Candidate list */
+    .candidate-list { display: flex; flex-direction: column; gap: .75rem; }
+    .candidate {
+      border: 2px solid #e8eaf0;
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      transition: border-color .2s, background .2s, box-shadow .2s;
+      background: #fff;
+      user-select: none;
+    }
+    .candidate:hover { border-color: #4361ee; background: #f7f8ff; box-shadow: 0 2px 8px rgba(67,97,238,.1); }
+    .candidate.selected { border-color: #4361ee; background: #eef0ff; box-shadow: 0 2px 12px rgba(67,97,238,.18); }
+
+    /* Custom radio button */
+    .radio-wrap { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #ccc; display: flex; align-items: center; justify-content: center; transition: border-color .2s; background: #fff; }
+    .candidate.selected .radio-wrap { border-color: #4361ee; background: #4361ee; }
+    .radio-dot { width: 9px; height: 9px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity .15s; }
+    .candidate.selected .radio-dot { opacity: 1; }
+    /* Hide native radio — we use the custom one */
+    .candidate input[type=radio] { display: none; }
+
+    /* Candidate avatar */
+    .c-avatar { width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; font-weight: 700; color: #fff; }
+
+    /* Candidate text */
+    .c-info { flex: 1; min-width: 0; }
+    .cname { font-weight: 700; font-size: 1rem; color: #1a1a2e; }
+    .cparty { font-size: .82rem; color: #666; margin-top: .2rem; display: flex; align-items: center; gap: .3rem; }
+    .party-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Selected label */
+    .selected-tag { font-size: .75rem; background: #4361ee; color: #fff; padding: .15rem .55rem; border-radius: 10px; display: none; }
+    .candidate.selected .selected-tag { display: inline-block; }
+
+    /* Buttons */
+    .btn { padding: .75rem 2rem; background: #4361ee; color: #fff; border: none; border-radius: 6px; font-size: 1rem; cursor: pointer; margin-top: .8rem; }
+    .btn:hover { background: #3a0ca3; }
+    .btn:disabled { background: #aaa; cursor: not-allowed; }
+    #msg { margin-top: .8rem; font-size: .9rem; }
+
+    /* Confirmation modal overlay */
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100; justify-content: center; align-items: center; }
+    .overlay.show { display: flex; }
+    .modal { background: #fff; border-radius: 12px; padding: 2rem; max-width: 360px; width: 90%; text-align: center; }
+    .modal h3 { color: #1a1a2e; margin-bottom: .6rem; }
+    .modal p { color: #555; font-size: .92rem; margin-bottom: 1.2rem; }
+    .modal .cname-confirm { font-weight: 700; color: #4361ee; }
+    .modal-btns { display: flex; gap: .8rem; }
+    .modal-btns button { flex: 1; padding: .7rem; border-radius: 6px; border: none; cursor: pointer; font-size: .95rem; }
+    .btn-confirm { background: #4361ee; color: #fff; }
+    .btn-confirm:hover { background: #3a0ca3; }
+    .btn-cancel { background: #eee; color: #555; }
+    .btn-cancel:hover { background: #ddd; }
+
+    /* Confirmation receipt */
+    .receipt { text-align: center; }
+    .receipt .tick { font-size: 3.5rem; margin-bottom: .6rem; }
+    .receipt h3 { color: #1a1a2e; font-size: 1.2rem; margin-bottom: .4rem; }
+    .receipt .detail { color: #555; font-size: .95rem; margin: .3rem 0; }
+    .receipt .ref-box { background: #f0f2f5; border-radius: 6px; padding: .6rem 1rem; margin: .8rem 0; font-size: .85rem; color: #555; }
+    .receipt .ref-box span { font-weight: 700; color: #1a1a2e; letter-spacing: .05em; }
+    .receipt .note { font-size: .8rem; color: #aaa; margin-top: .4rem; }
+    .btn-print { background: none; border: 1px solid #4361ee; color: #4361ee; padding: .5rem 1.2rem; border-radius: 6px; cursor: pointer; font-size: .85rem; margin-top: .8rem; }
+    .btn-print:hover { background: #4361ee; color: #fff; }
+
+    /* --- Official UI Enhancements --- */
+:root {
+    --primary: #1a1a2e;
+    --accent: #4361ee;
+    --success: #00ab66;
+    --gold: #c5a059;
+}
+
+.card {
+    border-top: 4px solid var(--accent);
+    position: relative;
+    overflow: hidden;
+}
+
+/* The Official Stamp background for receipts */
+.receipt::before {
+    content: "OFFICIAL";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-30deg);
+    font-size: 5rem;
+    color: rgba(0,0,0,0.03);
+    font-weight: 900;
+    pointer-events: none;
+}
+
+/* Reference Number Styling */
+.ref-box {
+    background: #f8fafc !important;
+    border: 1px dashed #cbd5e1 !important;
+    padding: 1.2rem !important;
+    border-radius: 8px;
+    margin: 1.5rem 0 !important;
+}
+
+.ref-box span {
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 1.2rem;
+    color: var(--primary) !important;
+    letter-spacing: 2px;
+}
+
+/* Permanent Download Button in Results */
+.btn-download-record {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #fff;
+    color: var(--primary);
+    border: 2px solid var(--primary);
+    padding: 0.6rem 1rem;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 1rem;
+    transition: all 0.2s;
+    width: 100%;
+}
+
+.btn-download-record:hover {
+    background: var(--primary);
+    color: #fff;
+}
+
+    /* Results */
+    .live-badge { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; color: #28a745; background: #eafaf1; padding: .2rem .6rem; border-radius: 10px; margin-left: .5rem; }
+    .live-dot { width: 7px; height: 7px; background: #28a745; border-radius: 50%; animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .chart-controls { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .chart-toggle { display: flex; border: 1px solid #ddd; border-radius: 6px; overflow: hidden; }
+    .chart-toggle button { padding: .35rem .9rem; border: none; background: #f8f8f8; color: #888; cursor: pointer; font-size: .85rem; }
+    .chart-toggle button.active { background: #4361ee; color: #fff; }
+    .btn-refresh { padding: .35rem .9rem; border: 1px solid #ddd; border-radius: 6px; background: #fff; color: #555; cursor: pointer; font-size: .85rem; }
+    .btn-refresh:hover { border-color: #4361ee; color: #4361ee; }
+    .last-updated { font-size: .78rem; color: #aaa; margin-left: auto; }
+    .chart-wrap { position: relative; width: 100%; }
+    #no-results { color: #aaa; font-size: .9rem; }
+    #total { margin-top: .6rem; font-size: .82rem; color: #aaa; }
+
+    @media print {
+      .header, .steps, #vote-section, #results-section, .btn-print { display: none !important; }
+      .receipt { padding: 2rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <h2>🗳️ Voter Dashboard</h2>
+      <div class="welcome" id="welcome-msg">Welcome</div>
+    </div>
+    <button class="btn-logout" onclick="logout()">Logout</button>
+  </div>
+
+  <!-- Progress steps -->
+  <div class="steps">
+    <div class="step active" id="step-1"></div>
+    <div class="step" id="step-2"></div>
+    <div class="step" id="step-3"></div>
+  </div>
+
+  <!-- Step 1: Cast Vote -->
+  <div id="vote-section">
+    <div class="card">
+      <h2 style="color:#1a1a2e;font-size:1.3rem;margin-bottom:.4rem">🗳️ Cast Your Vote</h2>
+      <p style="font-size:.9rem;color:#666;margin-bottom:1.2rem">Select one candidate below and click <strong>Submit Vote</strong>.</p>
+      <div id="candidates"><p style="color:#aaa">Loading candidates...</p></div>
+      <button class="btn" id="submit-btn" onclick="openConfirm()" style="width:100%;font-size:1.05rem;padding:.85rem;margin-top:1.2rem">Submit Vote</button>
+      <div id="msg"></div>
+    </div>
+  </div>
+
+  <!-- Step 2: Confirmation receipt -->
+  <div id="confirmation-section" style="display:none">
+    <div class="card receipt">
+      <div class="tick">✅</div>
+      <h3>Vote Successfully Recorded!</h3>
+      <p class="detail" id="conf-candidate"></p>
+      <p class="detail" id="conf-party"></p>
+      <div class="ref-box">Reference No: <span id="conf-ref"></span></div>
+      <p class="detail" id="conf-time"></p>
+      <p class="note">Your vote has been securely recorded. This reference number is your proof of participation.</p>
+      <button class="btn-print" onclick="window.print()">🖨️ Print Confirmation</button>
+    </div>
+  </div>
+
+  <!-- Step 3: Live Results (always visible) -->
+  <div id="results-section" class="card">
+    <h3>
+      📊 Live Results
+      <span class="live-badge"><span class="live-dot"></span> Live</span>
+    </h3>
+    <div class="chart-controls">
+      <div class="chart-toggle">
+        <button id="btn-bar" class="active" onclick="switchChart('bar')">Bar Chart</button>
+        <button id="btn-pie" onclick="switchChart('pie')">Pie Chart</button>
+      </div>
+      <button class="btn-refresh" onclick="loadResults()">↻ Refresh</button>
+      <span class="last-updated" id="last-updated"></span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="results-chart" height="260"></canvas>
+    </div>
+    <p id="no-results" style="display:none;color:#aaa;text-align:center;padding:1rem">No votes cast yet.</p>
+    <div id="total"></div>
+<div id="voted-proof-area" style="display:none; border-top: 1px solid #eee; margin-top: 1.5rem; padding-top: 1rem;">
+    <p style="font-size: 0.8rem; color: #666; margin-bottom: 0.5rem;">Verified Participation:</p>
+    <button class="btn-download-record" onclick="showReceiptAgain()">
+        📥 Download Proof of Voting (PDF/Print)
+    </button>
+</div>
+  </div>
+
+</div>
+
+<!-- Confirm vote modal -->
+<div class="overlay" id="confirm-overlay">
+  <div class="modal">
+    <h3>Confirm Your Vote</h3>
+    <p>You are about to vote for:<br>
+      <span class="cname-confirm" id="modal-name"></span><br>
+      <span style="font-size:.85rem;color:#888" id="modal-party"></span>
+    </p>
+    <p style="font-size:.82rem;color:#aaa;margin-bottom:1.2rem">This action cannot be undone.</p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeConfirm()">Cancel</button>
+      <button class="btn-confirm" onclick="submitVote()">Confirm Vote</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const token = localStorage.getItem('voter_token');
+  if (!token) window.location.href = '/login';
+  const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+
+  // ── Load voter identity ───────────────────────────────────────────────────
+  async function loadMe() {
+    const res = await fetch('/api/voter/me', { headers });
+    if (res.status === 401) return window.location.href = '/login';
+    const d = await res.json();
+    document.getElementById('welcome-msg').textContent = `Welcome, ${d.name} ${d.surname}`;
+    if (d.has_voted) {
+      // Already voted — skip to results
+      document.getElementById('vote-section').style.display = 'none';
+      setStep(3);
+      showMsg('You have already cast your vote.', '#888');
+    }
+  }
+
+  // ── Load candidates ───────────────────────────────────────────────────────
+  const AVATAR_COLORS = ['#4361ee','#e63946','#2a9d8f','#f4a261','#8338ec','#fb5607','#06d6a0','#e76f51'];
+
+  async function loadCandidates() {
+    const res = await fetch('/api/candidates', { headers });
+    if (res.status === 401) return window.location.href = '/login';
+    const data = await res.json();
+    if (!data.length) {
+      document.getElementById('candidates').innerHTML = '<p style="color:#aaa;text-align:center;padding:1rem">No candidates registered yet.</p>';
+      return;
+    }
+    document.getElementById('candidates').innerHTML =
+      '<div class="candidate-list">' +
+      data.map((c, i) => {
+        const color   = AVATAR_COLORS[i % AVATAR_COLORS.length];
+        const initials = (c.name[0] + c.surname[0]).toUpperCase();
+        return `
+        <label class="candidate" id="card-${c.id}">
+          <input type="radio" name="candidate" value="${c.id}" onchange="selectCandidate(${c.id})">
+          <div class="radio-wrap"><div class="radio-dot"></div></div>
+          <div class="c-avatar" style="background:${color}">${initials}</div>
+          <div class="c-info">
+            <div class="cname">${c.name} ${c.surname}</div>
+            <div class="cparty">
+              <span class="party-dot" style="background:${color}"></span>
+              ${c.party}
+            </div>
+          </div>
+          <span class="selected-tag">✓ Selected</span>
+        </label>`;
+      }).join('') +
+      '</div>';
+  }
+
+  function selectCandidate(id) {
+    document.querySelectorAll('.candidate').forEach(c => c.classList.remove('selected'));
+    document.getElementById(`card-${id}`).classList.add('selected');
+  }
+
+  // ── Confirm modal ─────────────────────────────────────────────────────────
+  function openConfirm() {
+    const selected = document.querySelector('input[name="candidate"]:checked');
+    if (!selected) return showMsg('Please select a candidate before submitting.', 'crimson');
+    const card = selected.closest('.candidate');
+    const name = card.querySelector('.cname').textContent;
+    const party = card.querySelector('.cparty').textContent.trim();
+    document.getElementById('modal-name').textContent = name;
+    document.getElementById('modal-party').textContent = party;
+    document.getElementById('confirm-overlay').classList.add('show');
+  }
+
+  function closeConfirm() {
+    document.getElementById('confirm-overlay').classList.remove('show');
+  }
+
+  // ── Submit vote ───────────────────────────────────────────────────────────
+  async function submitVote() {
+    closeConfirm();
+
+    // Disable button immediately to prevent double-submission
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true;
+    btn.textContent = 'Submitting...';
+
+    const selected = document.querySelector('input[name="candidate"]:checked');
+    const card = selected.closest('.candidate');
+    const candidateName  = card.querySelector('.cname').textContent;
+    const candidateParty = card.querySelector('.cparty').textContent.trim();
+
+    const res = await fetch('/api/vote', {
+      method: 'POST', headers,
+      body: JSON.stringify({ candidate_id: parseInt(selected.value) })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      btn.disabled = false;
+      btn.textContent = 'Submit Vote';
+      return showMsg(data.error, 'crimson');
+    }
+
+    // Show confirmation receipt
+    document.getElementById('vote-section').style.display = 'none';
+    document.getElementById('confirmation-section').style.display = '';
+    document.getElementById('conf-candidate').textContent = `Voted for: ${candidateName}`;
+    document.getElementById('conf-party').textContent     = `Party: ${candidateParty}`;
+    document.getElementById('conf-time').textContent      = `Recorded at: ${new Date().toLocaleString()}`;
+    document.getElementById('conf-ref').textContent       = generateRef();
+    setStep(3);
+    loadResults();
+  }
+
+  // ── Load results ──────────────────────────────────────────────────────────
+  const COLORS = ['#4361ee','#e63946','#2a9d8f','#f4a261','#8338ec','#fb5607','#06d6a0','#ffbe0b'];
+  let chart = null;
+  let chartType = 'bar';
+
+  function switchChart(type) {
+    chartType = type;
+    document.getElementById('btn-bar').classList.toggle('active', type === 'bar');
+    document.getElementById('btn-pie').classList.toggle('active', type === 'pie');
+    if (chart) { chart.destroy(); chart = null; }
+    loadResults();
+  }
+
+  async function loadResults() {
+    const res = await fetch('/api/results', { headers });
+    if (!res.ok) return;
+    const data = await res.json();
+
+    document.getElementById('last-updated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+
+    if (!data.results.length || data.total_votes === 0) {
+      document.getElementById('no-results').style.display = 'block';
+      document.getElementById('results-chart').style.display = 'none';
+      document.getElementById('total').textContent = '';
+      if (chart) { chart.destroy(); chart = null; }
+      return;
+    }
+
+    document.getElementById('no-results').style.display = 'none';
+    document.getElementById('results-chart').style.display = 'block';
+    document.getElementById('total').textContent = `Total votes cast: ${data.total_votes}`;
+
+    const labels  = data.results.map(r => r.name);
+    const votes   = data.results.map(r => r.votes);
+    const percents= data.results.map(r => r.percent);
+    const colors  = data.results.map((_, i) => COLORS[i % COLORS.length]);
+
+    if (chart) { chart.destroy(); chart = null; }
+
+    const ctx = document.getElementById('results-chart').getContext('2d');
+
+    if (chartType === 'bar') {
+      chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{ label: 'Votes', data: votes, backgroundColor: colors, borderRadius: 6, borderSkipped: false }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => ` ${ctx.parsed.y} votes (${percents[ctx.dataIndex]}%)`
+              }
+            },
+            datalabels: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f0f0f0' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    } else {
+      chart = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: data.results.map(r => `${r.name} (${r.percent}%)`),
+          datasets: [{ data: votes, backgroundColor: colors, borderWidth: 2, borderColor: '#fff' }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'bottom', labels: { padding: 16, font: { size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => ` ${ctx.label}: ${ctx.parsed} votes`
+              }
+            }
+          }
+        }
+      });
+    }
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function setStep(n) {
+    for (let i = 1; i <= 3; i++) {
+      const el = document.getElementById(`step-${i}`);
+      el.className = 'step' + (i < n ? ' done' : i === n ? ' active' : '');
+    }
+  }
+
+  function generateRef() {
+    return 'VT-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2,6).toUpperCase();
+  }
+
+  function showMsg(text, color) {
+    const el = document.getElementById('msg');
+    el.textContent = text;
+    el.style.color = color;
+  }
+
+  function logout() {
+    localStorage.removeItem('voter_token');
+    window.location.href = '/login';
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  loadMe();
+  loadCandidates();
+  loadResults();
+  setInterval(loadResults, 5000);
+</script>
+</body>
+</html>

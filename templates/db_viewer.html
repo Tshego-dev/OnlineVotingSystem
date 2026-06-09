@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>DB Viewer — Admin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f0f2f5; padding: 2rem; }
+    .container { max-width: 900px; margin: auto; }
+    h2 { color: #1a1a2e; margin-bottom: 1.5rem; }
+    .tabs { display: flex; gap: .5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .tab { padding: .5rem 1.2rem; border-radius: 6px; border: 1px solid #ccc; cursor: pointer; background: #fff; font-size: .9rem; color: #555; }
+    .tab.active { background: #4361ee; color: #fff; border-color: #4361ee; }
+    .card { background: #fff; border-radius: 8px; padding: 1.2rem; box-shadow: 0 1px 6px rgba(0,0,0,.08); }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    th { background: #1a1a2e; color: #fff; padding: .6rem .8rem; text-align: left; }
+    td { padding: .55rem .8rem; border-bottom: 1px solid #eee; word-break: break-all; }
+    tr:hover td { background: #f7f8ff; }
+    .meta { font-size: .82rem; color: #888; margin-bottom: .8rem; }
+    .back { display: inline-block; margin-bottom: 1.2rem; color: #4361ee; text-decoration: none; font-size: .9rem; }
+    .back:hover { text-decoration: underline; }
+    #empty { color: #aaa; text-align: center; padding: 2rem; }
+    .refresh { float: right; padding: .4rem .9rem; background: none; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; font-size: .85rem; color: #555; }
+    .refresh:hover { border-color: #4361ee; color: #4361ee; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <a class="back" href="/admin">← Back to Admin Panel</a>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+    <h2>🗄️ Database Viewer</h2>
+    <button class="refresh" onclick="loadTable(activeTable)">↻ Refresh</button>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active"  onclick="loadTable('voter')">voter</div>
+    <div class="tab"         onclick="loadTable('candidate')">candidate</div>
+    <div class="tab"         onclick="loadTable('vote')">vote</div>
+    <div class="tab"         onclick="loadTable('admin')">admin</div>
+  </div>
+
+  <div class="card">
+    <div class="meta" id="meta"></div>
+    <div id="table-wrap"></div>
+  </div>
+</div>
+
+<script>
+  const token = localStorage.getItem('admin_token');
+  if (!token) window.location.href = '/login';
+  const headers = { 'Authorization': 'Bearer ' + token };
+  let activeTable = 'voter';
+
+  async function loadTable(table) {
+    activeTable = table;
+    document.querySelectorAll('.tab').forEach(t =>
+      t.classList.toggle('active', t.textContent === table));
+
+    const res = await fetch(`/api/admin/db/${table}`, { headers });
+    if (res.status === 401) return window.location.href = '/login';
+    const data = await res.json();
+
+    if (data.error) {
+      document.getElementById('meta').textContent = '';
+      document.getElementById('table-wrap').innerHTML = `<div id="empty">${data.error}</div>`;
+      return;
+    }
+
+    document.getElementById('meta').textContent =
+      `Table: ${table} — ${data.rows.length} row${data.rows.length !== 1 ? 's' : ''}`;
+
+    if (!data.rows.length) {
+      document.getElementById('table-wrap').innerHTML = '<div id="empty">No records found in this table.</div>';
+      return;
+    }
+
+    const thead = `<tr>${data.columns.map(c => `<th>${c}</th>`).join('')}</tr>`;
+    const tbody = data.rows.map(row =>
+      `<tr>${data.columns.map(c => `<td>${row[c] ?? ''}</td>`).join('')}</tr>`
+    ).join('');
+
+    document.getElementById('table-wrap').innerHTML =
+      `<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+  }
+
+  loadTable('voter');
+</script>
+</body>
+</html>
